@@ -8,6 +8,7 @@
 	import { permissions } from '$lib/stores/permissions';
 	import accessLevels from '$lib/accessLevels';
 	import { secondsToTime, dateTime } from '$lib/utilities/timeUtilities';
+	import PlaylistItem from './PlaylistItem.svelte';
 
 	let playlistsTemp: Record<string, playlistType> = {};
 	io.emit('get-playlists');
@@ -60,6 +61,9 @@
 	};
 	const changeselectedPlaylist = (preset: string) => {
 		selectedPlaylist = preset;
+	};
+	const deleteItem = async (playlistItem: PlaylistItem) => {
+		io.emit('delete-playlist-item', playlistItem);
 	};
 	$: accessKeys = Object.keys(accessLevels).map((x) => parseInt(x));
 </script>
@@ -207,6 +211,12 @@
 							<td>{item.username}</td>
 							<td>{dateTime(item.dateCreated)}</td>
 							<td style:text-align="right">{item.playcount}</td>
+							<!-- svelte-ignore a11y-click-events-have-key-events -->
+							<td
+								><div class="svgIcon" on:click={deleteItem(item)}>
+									<MdDelete />
+								</div></td
+							>
 						</tr>
 					{/each}
 				</table>

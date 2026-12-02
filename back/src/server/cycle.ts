@@ -4,6 +4,7 @@ import polls from "./polls";
 import chat from "./chat";
 import { writeToLog } from "../lib/logger";
 import moment = require("moment");
+import wixoss from "../wixoss";
 
 let inCycle = false;
 let lastPlaylist = "";
@@ -63,6 +64,7 @@ export const cycle = async () => {
       lastPlaylist = currentPlaylist;
       polls().check();
       chat().logMessages();
+      wixoss().checkSchedule();
     } catch (err) {
       console.log("cycle", err);
     } finally {

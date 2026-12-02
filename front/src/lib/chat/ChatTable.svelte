@@ -6,6 +6,7 @@
 	import { tempSettings } from '$lib/stores/tempSettings';
 	import { onMount } from 'svelte';
 	import { settings } from '$lib/stores/settings';
+	import WixossRegister from '$lib/wixoss/WixossRegister.svelte';
 	let chatScroller: HTMLDivElement;
 	const hidePoll = (pollID: string) => {
 		$tempSettings.hiddenPolls = $tempSettings.hiddenPolls.add(pollID);
@@ -53,6 +54,9 @@
 					{/if}
 				{/each}
 			{/key}
+			<tr>
+				<td colspan="2"> <WixossRegister /></td>
+			</tr>
 		</thead>
 		<tbody>
 			{#each $chat as message (message.id)}

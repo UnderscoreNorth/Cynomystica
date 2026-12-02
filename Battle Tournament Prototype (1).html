@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Tournament Prototype</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1c1b19; --muted: #6f6b64; --line: #e4e1da;
+    --accent: #2f5bd3; --win: #1f8a4c; --loss: #c2402e; --pip: #2f5bd3; --pip-off: #e4e1da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141413; --panel:#1d1d1b; --ink:#eceae4; --muted:#9b978f; --line:#2f2e2b;
+      --accent:#7d9cf0; --win:#4cc27e; --loss:#ee7461; --pip:#7d9cf0; --pip-off:#34332f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line);
+    padding:14px 20px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+  h1 { font-size:17px; margin:0 12px 0 0; letter-spacing:-.01em; }
+  .stats { display:flex; gap:18px; flex-wrap:wrap; color:var(--muted); }
+  .stats b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .controls { margin-left:auto; display:flex; gap:8px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    padding:7px 14px; border-radius:8px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .days { display:flex; align-items:center; gap:6px; color:var(--muted); }
+  .days.toggle input { width:auto; accent-color:var(--accent); }
+  .days input { width:56px; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px;
+    background:var(--panel); color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  main { display:grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap:20px; padding:20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px;
+    display:flex; justify-content:space-between; }
+  .banner { padding:10px 14px; border-radius:8px; background:color-mix(in srgb, var(--accent) 12%, transparent);
+    margin-bottom:12px; }
+  .banner.champ { background:color-mix(in srgb, var(--win) 16%, transparent); font-weight:600; }
+  .battles { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px,1fr)); gap:10px; }
+  .battle { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .battle.done { opacity:.6; }
+  .fighter { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:3px 0; }
+  .fighter .hit { width:26px; text-align:right; font-size:12px; font-weight:600; color:var(--loss); font-variant-numeric:tabular-nums; }
+  .fighter .hit.zero { color:var(--muted); font-weight:400; }
+  .fighter .cap { margin-left:auto; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .fighter .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fighter.win .n { color:var(--win); font-weight:600; }
+  .fighter.lose .n { color:var(--loss); text-decoration:line-through; }
+  .pips { display:flex; gap:3px; flex:none; }
+  .pip { width:9px; height:9px; border-radius:2px; background:var(--pip-off); }
+  .pip.on { background:var(--pip); }
+  .meta { font-size:12px; color:var(--muted); margin-top:4px; display:flex; justify-content:space-between; }
+  .empty { color:var(--muted); padding:8px 0; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
+  td.num, th.num { text-align:right; }
+  td.wish { color:var(--muted); max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  tr.out td { opacity:.45; }
+  .tag { font-size:11px; padding:1px 7px; border-radius:99px; }
+  .tag.alive { background:color-mix(in srgb, var(--win) 16%, transparent); color:var(--win); }
+  .tag.fighting { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--accent); }
+  .tag.out { background:color-mix(in srgb, var(--loss) 14%, transparent); color:var(--loss); }
+  .divider { grid-column:1/-1; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:8px; }
+  td.muted { color:var(--muted); white-space:nowrap; }
+  .w { color:var(--win); } .l { color:var(--loss); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Battle Tournament</h1>
+  <div class="stats">
+    <span>Day <b id="sDay">1</b></span>
+        <span>Active battles <b id="sActive">0</b></span>
+    <span>Waiting <b id="sWaiting">0</b></span>
+    <span>Players alive <b id="sAlive">50</b></span>
+    <span>Remaining losses <b id="sRemaining">150</b></span>
+    <span>Pace <b id="sPace">–</b></span>
+  </div>
+  <div class="controls">
+    <label class="days">Total days <input id="inDays" type="number" min="1" value="20"></label>
+    <label class="days toggle"><input id="inPacer" type="checkbox" checked> Pacer</label>
+    <label class="days">Warm-up days <input id="inWarmup" type="number" min="0" value="4"></label>
+    <button id="btnTick" class="primary">Next day ▸</button>
+    <button id="btnAuto">Auto ▸▸</button>
+    <button id="btnReset">New players</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2><span id="roundTitle">Battles</span><span id="roundCount"></span></h2>
+    <div id="banner"></div>
+    <div id="battles" class="battles"></div>
+  </section>
+  <section>
+    <h2><span>Players</span><span id="playerCount"></span></h2>
+    <table>
+      <thead><tr>
+        <th data-sort="name">Name</th>
+        <th data-sort="wish">Wish</th>
+        <th data-sort="wins" class="num">W</th>
+        <th data-sort="losses" class="num">L</th>
+        <th data-sort="last">Last opponent</th>
+        <th data-sort="status">Status</th>
+      </tr></thead>
+      <tbody id="players"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+/* ===== ENGINE START ===== */
+const MAX_LOSSES = 3;
+const START_LIVES = 7;
+const M_GRID = [0,0.25,0.5,0.6,0.7,0.8,0.9,1,1.15,1.3,1.5,1.75,2,2.5,3,4,6,10];
+const MC_RUNS = 200;
+let warmupDays = 4;
+let pacerOn = true;            // off: original rand(lives) damage (still capped), no forcing, may run past totalDays
+const FIRST_BATTLE_CAP = 4;     // max damage a player can take per hit in their 1st battle; +1 for each battle after            // days of unpaced (original) combat before the pacer takes over
+const PACE_PCTL = 0.6;
+const ENDGAME_HOLD = 4;        // hold the last N eliminations to one per day at the end
+const SLACK_SAFETY = 1.2;  // margin on the critical-path pace so the last day isn't missed        // plan for a slower-than-average remaining tournament
+
+let players = [];   // {name, wish, wins, losses, lastOpponent}
+let battles = [];   // active: {id, date, startDay, ticks, multiplier, wantP, players:[{name,lives},{name,lives}]}
+let finished = [];  // every resolved battle, newest last
+let waiting = [];   // names of alive players not in a battle, in the order they became free
+let totalDays = 20, day = 1, champion = null, championDay = null, battleSeq = 0;
+let pace = { chainLeft: 0, daysLeft: 0, targetToday: 0, lossesToday: 0, outOfSlack: false };
+
+function rand(n) { return Math.floor(Math.random() * (n + 1)); }
+function byName(name) { return players.find(p => p.name === name); }
+function alivePlayers() { return players.filter(p => p.losses < MAX_LOSSES); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function capForCount(battlesBefore) { return FIRST_BATTLE_CAP + battlesBefore; }
+function damageCap(name) { const p = byName(name); return capForCount(p.wins + p.losses); }
+
+function getRemainingLosses() {
+  let c = 0;
+  for (const p of players) c += p.losses;
+  return players.length * MAX_LOSSES - c;
+}
+
+/* Pair waiting players: longest-waiting first, skipping their last opponent unless only 2 are alive.
+   Works on plain data so the pacing simulation can reuse it. Returns [[a,b], ...] and mutates `queue`. */
+function matchQueue(queue, lastOpp, aliveCount) {
+  const pairs = [];
+  let i = 0;
+  while (i < queue.length) {
+    const a = queue[i];
+    const j = queue.findIndex((b, k) => k > i && (aliveCount <= 2 || (lastOpp.get(a) !== b && lastOpp.get(b) !== a)));
+    if (j < 0) { i++; continue; }
+    const b = queue[j];
+    queue.splice(j, 1); queue.splice(i, 1);
+    pairs.push([a, b]);
+  }
+  return pairs;
+}
+
+/* Probability that ONE exchange ends a battle from lives (a,b), given each side's damage cap, at multiplier m (exact, memoized) */
+function dmgDist(L, m, cap) {
+  const d = new Map();
+  for (let r = 0; r <= L; r++) { const x = Math.min(L, cap, Math.round(r * m)); d.set(x, (d.get(x) || 0) + 1 / (L + 1)); }
+  return d;
+}
+const P_END_CACHE = new Map();
+function pEnd(a, b, capA, capB, m) {
+  capA = Math.min(capA, START_LIVES); capB = Math.min(capB, START_LIVES);
+  const key = `${a},${b},${capA},${capB},${m}`;
+  let p = P_END_CACHE.get(key);
+  if (p === undefined) {
+    p = 0;
+    for (const [x, y, cx, cy] of [[a, b, capA, capB], [b, a, capB, capA]]) {
+      const first = dmgDist(x, m, cx).get(x) || 0, second = dmgDist(y, m, cy).get(y) || 0;
+      p += 0.5 * (first + (1 - first) * second);
+    }
+    P_END_CACHE.set(key, p);
+  }
+  return p;
+}
+/* Expected days for a battle to end from lives (a,b) with fixed caps, at multiplier m (exact DP, memoized per caps+m) */
+const E_CACHE = new Map();
+function expectedDays(a, b, capA, capB, m) {
+  capA = Math.min(capA, START_LIVES); capB = Math.min(capB, START_LIVES);
+  const key = `${capA},${capB},${m}`;
+  let E = E_CACHE.get(key);
+  if (!E) {
+    E = Array.from({ length: START_LIVES + 1 }, () => Array(START_LIVES + 1).fill(0));
+    const states = [];
+    for (let x = 1; x <= START_LIVES; x++) for (let y = 1; y <= START_LIVES; y++) states.push([x, y]);
+    states.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]));
+    for (const [x, y] of states) {           // x = A's lives, y = B's lives
+      let pSelf = 0, acc = 0;
+      for (const aFirst of [true, false]) {
+        const [f, s, cf, cs] = aFirst ? [x, y, capA, capB] : [y, x, capB, capA];
+        for (const [d1, p1] of dmgDist(f, m, cf)) {
+          if (f - d1 === 0) continue;
+          for (const [d2, p2] of dmgDist(s, m, cs)) {
+            if (s - d2 === 0) continue;
+            const p = 0.5 * p1 * p2;
+            const nx = aFirst ? f - d1 : s - d2, ny = aFirst ? s - d2 : f - d1;
+            if (nx === x && ny === y) pSelf += p; else acc += p * E[nx][ny];
+          }
+        }
+      }
+      E[x][y] = pSelf >= 1 - 1e-12 ? Infinity : (1 + acc) / (1 - pSelf);
+    }
+    E_CACHE.set(key, E);
+  }
+  return E[a][b];
+}
+
+function pickMultiplier(a, b, capA, capB, targetP) {
+  let best = M_GRID[0], bestErr = Infinity;
+  for (const m of M_GRID) { const err = Math.abs(pEnd(a, b, capA, capB, m) - targetP); if (err < bestErr - 1e-9) { bestErr = err; best = m; } }
+  return best;
+}
+
+/* Monte Carlo: if every battle from now on took exactly one day, how many days until one player is left?
+   (Today's active battles count as ending today.) This is the "chain" of back-to-back battles still needed. */
+function estimateChainLeft() {
+  const runs = [];
+  for (let k = 0; k < MC_RUNS; k++) {
+    const losses = new Map(players.map(p => [p.name, p.losses]));
+    const lastOpp = new Map(players.map(p => [p.name, p.lastOpponent]));
+    let queue = [...waiting];
+    const fought = new Map(players.map(p => [p.name, p.wins + p.losses]));
+    // days a battle needs at full speed: the quicker of the two players to knock out under their cap
+    const daysNeeded = (a, la, b, lb) => Math.min(Math.ceil(la / capForCount(fought.get(a))), Math.ceil(lb / capForCount(fought.get(b))));
+    let active = battles.map(b => { const [x, y] = b.players; return [x.name, y.name, daysNeeded(x.name, x.lives, y.name, y.lives)]; });
+    let days = 0;
+    for (let guard = 0; guard < 500; guard++) {
+      const alive = [...losses.values()].filter(l => l < MAX_LOSSES).length;
+      if (days > 0) active.push(...matchQueue(queue, lastOpp, alive).map(([a, b]) => [a, b, daysNeeded(a, START_LIVES, b, START_LIVES)]));
+      if (active.length === 0) break;
+      days++;
+      const freed = [], still = [];
+      for (const bt of active) {
+        if (--bt[2] > 0) { still.push(bt); continue; }
+        const [a, b] = bt;
+        fought.set(a, fought.get(a) + 1); fought.set(b, fought.get(b) + 1);
+        const [w, l] = Math.random() < 0.5 ? [a, b] : [b, a];
+        losses.set(l, losses.get(l) + 1);
+        lastOpp.set(a, b); lastOpp.set(b, a);
+        freed.push(w); if (losses.get(l) < MAX_LOSSES) freed.push(l);
+      }
+      active = still;
+      queue.push(...shuffle(freed));
+      if ([...losses.values()].filter(l => l < MAX_LOSSES).length <= 1) break;
+    }
+    runs.push(days);
+  }
+  runs.sort((a, b) => a - b);
+  return runs[Math.min(runs.length - 1, Math.floor(runs.length * PACE_PCTL))];
+}
+
+function tick() {
+  if (champion) return;
+  const aliveCount = alivePlayers().length;
+
+  // 1. Matchmaking: free players pair up and start fighting today
+  const lastOpp = new Map(players.map(p => [p.name, p.lastOpponent]));
+  const newBattles = matchQueue(waiting, lastOpp, aliveCount).map(([a, b]) => ({
+    id: ++battleSeq, date: new Date(), startDay: day, ticks: 0,
+    players: [{ name: a, lives: START_LIVES }, { name: b, lives: START_LIVES }]
+  }));
+  battles.push(...newBattles);
+
+  // 2. Pacing: today's loss target = losses still needed / days left (re-evaluated every day)
+  const daysLeft = totalDays - day + 1;                 // including today
+  const chainLeft = pacerOn ? estimateChainLeft() : 0;
+  const outOfSlack = daysLeft <= chainLeft;             // every remaining battle must end today, or we'll be late
+  const aliveNow = alivePlayers();
+  const spare = MAX_LOSSES - Math.min(...aliveNow.map(p => p.losses)); // losses the eventual champion won't take
+  const lossesNeeded = Math.max(0, getRemainingLosses() - spare);
+  const targetToday = lossesNeeded / daysLeft;
+  let lossesToday = 0, elimsToday = 0;
+  // even elimination pace, aiming to be down to the final two by the end of the second-to-last day
+  const elimTargetToday = daysLeft > 1 ? Math.max(0, aliveNow.length - 2) / (daysLeft - 1) : aliveNow.length - 1;
+  pace = { chainLeft, daysLeft, targetToday, lossesToday, outOfSlack, paced: day > warmupDays };
+
+  // 3. Fight: one exchange per battle, re-pacing before each one
+  const order = shuffle([...battles]);
+  const atRisk = name => byName(name).losses === MAX_LOSSES - 1;
+  const riskCount = b => b.players.filter(p => atRisk(p.name)).length;
+  order.forEach((battle, idx) => {
+    if (Math.random() >= 0.5) { const t = battle.players[0]; battle.players[0] = battle.players[1]; battle.players[1] = t; }
+    const [A, B] = battle.players;
+    const battlesLeftToday = order.length - idx;         // including this one
+    // even loss rate: chance this battle should end today given today's target so far
+    const wantP = (targetToday - lossesToday) / battlesLeftToday;
+    const paced = pacerOn && day > warmupDays;
+    let force = paced && (outOfSlack || wantP >= 1);
+    const capA = damageCap(A.name), capB = damageCap(B.name);
+    battle.caps = { [A.name]: capA, [B.name]: capB };
+    let m = 1, mFloor = 0;
+    if (paced && force) m = Infinity;
+    else if (paced) {
+      // never slower than the critical path allows: this battle's expected days left must fit its share of the slack
+      const fullSpeed = Math.min(Math.ceil(A.lives / capA), Math.ceil(B.lives / capB));
+      const budget = Math.max(1, fullSpeed * daysLeft / Math.max(1, chainLeft) / SLACK_SAFETY);
+      mFloor = M_GRID.find(x => expectedDays(A.lives, B.lives, capA, capB, x) <= budget) ?? Infinity;
+      const mEven = pickMultiplier(A.lives, B.lives, capA, capB, Math.max(0, wantP));
+      m = Math.max(mFloor, mEven);
+      if (m === Infinity) force = true;              // even the highest multiplier is too slow: full (capped) damage
+      battle.reason = mFloor > mEven ? "schedule" : "even";
+    }
+    if (!paced) battle.reason = "warmup";
+    else if (force) battle.reason = "forced";
+    // Elimination pacing: skew damage between a player on their last life-loss and their opponent
+    const mult = { [A.name]: m, [B.name]: m };
+    const risk = riskCount(battle);
+    if (paced && !force && risk > 0) {
+      const riskBattlesLeft = order.slice(idx).filter(b => riskCount(b) > 0).length;
+      const wantE = Math.max(0, Math.min(1, (elimTargetToday - elimsToday) / riskBattlesLeft));
+      const q = (p, mm) => dmgDist(p.lives, mm, battle.caps[p.name]).get(p.lives) || 0;   // P(this hit is lethal)
+      const outcome = (mA, mB) => { const qa = q(A, mA), qb = q(B, mB); return { aLoses: qa, bLoses: (1 - qa) * qb }; };
+      const base = outcome(m, m), baseEnd = base.aLoses + base.bLoses;
+      if (risk === 2) {
+        // any loss here is an elimination: aim at the elimination pace, never below the schedule floor
+        const mE = M_GRID.filter(x => x >= mFloor).reduce((best, x) => {
+          const o = outcome(x, x), err = Math.abs(o.aLoses + o.bLoses - wantE);
+          return err < best.err - 1e-9 ? { x, err } : best; }, { x: m, err: Infinity }).x;
+        mult[A.name] = mult[B.name] = mE;
+      } else {
+        const R = atRisk(A.name) ? A : B;
+        let best = { err: Infinity, mA: m, mB: m };
+        for (const mA of M_GRID) for (const mB of M_GRID) {
+          const o = outcome(mA, mB), elim = R === A ? o.aLoses : o.bLoses;
+          const err = Math.abs(elim - wantE) + Math.abs(o.aLoses + o.bLoses - baseEnd);
+          if (err < best.err - 1e-9) best = { err, mA, mB };
+        }
+        mult[A.name] = best.mA; mult[B.name] = best.mB;
+      }
+      battle.wantE = wantE;
+    } else battle.wantE = null;
+    battle.mult = mult;
+    battle.multiplier = m;
+    battle.wantP = paced ? Math.max(0, Math.min(1, wantP)) : null;
+    battle.ticks++;
+    battle.minHit = null;
+
+    // Endgame holds: the elimination that leaves n players can't happen before day totalDays - n + 1.
+    // The final always waits for the last day; the earlier holds give way when there's no slack left.
+    const lethalHeld = (p) => {
+      if (!pacerOn || byName(p.name).losses !== MAX_LOSSES - 1) return false;
+      const leaves = alivePlayers().length - 1;
+      const held = leaves <= 1 || (leaves <= ENDGAME_HOLD && !outOfSlack);
+      return held && day < totalDays - leaves + 1;
+    };
+    // Two held players facing each other can't finish yet: drip at most 1 damage each per day
+    const standoff = lethalHeld(A) && lethalHeld(B);
+    battle.standoff = standoff;
+    const roll = (p) => {
+      let d = force ? p.lives : Math.min(p.lives, Math.round(rand(p.lives) * mult[p.name]));
+      d = Math.min(d, battle.caps[p.name]);
+      if (standoff) d = Math.min(d, 1);
+      if (d >= p.lives && lethalHeld(p)) d = p.lives - 1;
+      return d;
+    };
+    const hits = { [A.name]: 0, [B.name]: 0 };
+    const apply = (p, d) => { p.lives -= d; hits[p.name] += d; return p.lives === 0; };
+    let loser = null, winner = null;
+    if (apply(A, roll(A))) { loser = A; winner = B; }
+    else if (apply(B, roll(B))) { loser = B; winner = A; }
+    else if (hits[A.name] + hits[B.name] === 0) {
+      // At least 1 damage per battle per day: prefer someone it won't knock out, never break a hold
+      // (if both are on 1 life and protected, the minimum hit goes through anyway and breaks the hold)
+      const ok = [A, B].filter(p => p.lives > 1 || !lethalHeld(p));
+      const safe = ok.filter(p => p.lives > 1);
+      const pool = safe.length ? safe : ok.length ? ok : [A, B];
+      if (pool.length) {
+        const p = pool[Math.floor(Math.random() * pool.length)];
+        if (apply(p, 1)) { loser = p; winner = p === A ? B : A; }
+        battle.minHit = p.name;
+      }
+    }
+    battle.hits = hits;
+    if (loser) {
+      const L = byName(loser.name), W = byName(winner.name);
+      L.losses++; W.wins++; lossesToday++;
+      L.lastOpponent = W.name; W.lastOpponent = L.name;
+      battle.winner = W.name; battle.endDay = day;
+      battles.splice(battles.indexOf(battle), 1);
+      finished.push(battle);
+      waiting.push(W.name);
+      if (L.losses < MAX_LOSSES) waiting.push(L.name); else elimsToday++;
+    }
+  });
+  pace.lossesToday = lossesToday; pace.elimsToday = elimsToday; pace.elimTargetToday = elimTargetToday;
+
+  const alive = alivePlayers();
+  if (battles.length === 0 && alive.length <= 1) { champion = alive[0]?.name ?? null; championDay = day; }
+  day++;
+}
+
+function startTournament(list, days) {
+  players = list.map(p => ({ ...p, wins: 0, losses: 0, lastOpponent: null }));
+  battles = []; finished = []; waiting = shuffle(players.map(p => p.name));
+  totalDays = days; day = 1; champion = null; championDay = null; battleSeq = 0;
+  pace = { chainLeft: estimateChainLeft(), daysLeft: days, targetToday: 0, lossesToday: 0, outOfSlack: false };
+}
+/* ===== ENGINE END ===== */
+
+/* ---------- Random players ---------- */
+const FIRST = ["Ari","Bryn","Cass","Dax","Elio","Fen","Gale","Hollis","Ivo","Jun","Kit","Lark","Mira","Nox","Orin",
+  "Pax","Quill","Rhea","Sol","Tam","Uma","Vale","Wren","Xan","Yara","Zev","Ash","Bex","Cora","Dune","Ember","Fable",
+  "Gray","Halo","Indy","Jett","Koda","Lumi","Moss","Nell","Odie","Pike","Rook","Sage","Tove","Vesper","Wilder","Zuri"];
+const LAST = ["Ashdown","Blackwood","Cinder","Duskvale","Everhart","Frost","Graves","Hawke","Ironside","Juniper",
+  "Kestrel","Locke","Marrow","Nightingale","Oakes","Pyre","Quarry","Ravenscar","Stone","Thorne","Underhill","Voss",
+  "Winter","Yew","Zephyr"];
+const WISHES = ["to see the ocean one more time","a cure for their sister","to rewind one bad day","endless gold",
+  "to be forgotten","to fly","their village rebuilt","to meet their father","a second chance","to never be hungry again",
+  "to speak every language","peace between the clans","to be remembered forever","to undo a promise",
+  "a crown of their own","to bring back the rain","a quiet life","to know the truth","revenge","to stop time for an hour",
+  "a ship and a crew","the courage they never had","to win, just once","to free the caged dragon","a home"];
+
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+function generatePlayers(n) {
+  const names = new Set();
+  while (names.size < n) names.add(`${pick(FIRST)} ${pick(LAST)}`);
+  return [...names].map(name => ({ name, wish: pick(WISHES), wins: 0, losses: 0 }));
+}
+
+function reset() {
+  const td = parseInt($("inDays").value, 10);
+  const days = Number.isFinite(td) && td > 0 ? td : 20;
+  $("inDays").value = days;
+  const wu = parseInt($("inWarmup").value, 10);
+  warmupDays = Number.isFinite(wu) && wu >= 0 ? wu : 4;
+  $("inWarmup").value = warmupDays;
+  startTournament(generatePlayers(50), days);
+  stopAuto();
+  render();
+}
+
+/* ---------- Rendering ---------- */
+const $ = id => document.getElementById(id);
+let sortKey = "status", sortDir = 1;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+function pips(lives) {
+  let h = '<span class="pips">';
+  for (let i = 0; i < START_LIVES; i++) h += `<span class="pip${i < lives ? " on" : ""}"></span>`;
+  return h + "</span>";
+}
+
+function hitTag(b, name) {
+  if (!b.hits) return "";
+  const d = b.hits ? b.hits[name] : 0;
+  const tip = b.minHit === name ? "Minimum 1 damage (both rolls were 0)" : "Damage taken today";
+  return `<span class="hit${d ? "" : " zero"}" title="${tip}">${d ? "−" + d : "0"}${b.minHit === name ? "*" : ""}</span>`;
+}
+const REASON = {
+  warmup: () => "unpaced",
+  even: b => `even pace, aiming ${Math.round(b.wantP * 100)}% to end`,
+  schedule: () => "sped up to stay on schedule",
+  forced: () => "full damage (no slack)",
+};
+function battleCard(b, done) {
+  // keep a stable display order by name so cards don't flicker when the prototype swaps sides
+  const ps = [...b.players].sort((x, y) => x.name.localeCompare(y.name));
+  const rows = ps.map(p => {
+    const cls = done ? (p.name === b.winner ? "win" : "lose") : "";
+    const cap = b.caps ? b.caps[p.name] : damageCap(p.name);
+    return `<div class="fighter ${cls}"><span class="n">${esc(p.name)}</span><span class="cap" title="Max damage this player can take per hit in this battle">${cap >= START_LIVES ? "no cap" : "max " + cap}</span>${hitTag(b, p.name)}${pips(p.lives)}</div>`;
+  }).join("");
+  const mult = b.multiplier === undefined || b.wantP === null ? "" : (b.multiplier === Infinity ? "" : (() => {
+    const ms = b.mult ? Object.values(b.mult) : [b.multiplier];
+    return ms.length === 2 && ms[0] !== ms[1] ? ` · dmg ×${b.mult[b.players[0].name]} / ×${b.mult[b.players[1].name]}` : ` · dmg ×${ms[0]}`;
+  })());
+  const meta = done
+    ? `<span>${esc(b.winner)} wins · day ${b.startDay}–${b.endDay}</span><span>${b.ticks}d${mult}</span>`
+    : `<span>Since day ${b.startDay} · ${REASON[b.reason] ? REASON[b.reason](b) : ""}</span><span>${b.ticks}d${mult}</span>`;
+  return `<div class="battle${done ? " done" : ""}">${rows}<div class="meta">${meta}</div></div>`;
+}
+
+function opponentOf(name) {
+  const b = battles.find(b => b.players.some(x => x.name === name));
+  return b ? b.players.find(x => x.name !== name).name : null;
+}
+function statusOf(p) {
+  if (p.losses >= MAX_LOSSES) return "out";
+  return opponentOf(p.name) ? "fighting" : "alive";
+}
+const STATUS_RANK = { fighting: 0, alive: 1, out: 2 };
+
+function render() {
+  const alive = alivePlayers().length;
+  const lastDay = champion ? championDay : day - 1;   // the day that was just played
+  $("sDay").textContent = `${lastDay > 0 ? lastDay : "–"} / ${totalDays}${lastDay > totalDays ? " (over)" : ""}`;
+  $("sActive").textContent = battles.length;
+  $("sWaiting").textContent = waiting.length;
+  $("sAlive").textContent = alive;
+  $("sRemaining").textContent = getRemainingLosses();
+  $("sPace").textContent = champion || lastDay < 1 ? "–"
+    : !pacerOn ? `pacer off · ${pace.lossesToday} losses today`
+    : !pace.paced ? `warm-up · pacer starts day ${warmupDays + 1} · ${pace.lossesToday} losses today`
+    : `${pace.lossesToday} losses (pace ${pace.targetToday.toFixed(1)}) · ${pace.elimsToday} out (pace ${pace.elimTargetToday.toFixed(1)}) · ~${pace.chainLeft} battles deep${pace.outOfSlack ? " · no slack left" : ""}`;
+
+  // Battles
+  const today = finished.filter(b => b.endDay === lastDay);
+  $("roundTitle").textContent = lastDay > 0 ? `Battles · day ${lastDay}` : "Battles";
+  $("roundCount").textContent = lastDay > 0 ? `${battles.length} active · ${today.length} ended today · ${finished.length} total` : "";
+  let banner = "";
+  if (champion) banner = `<div class="banner champ">🏆 ${esc(champion)} wins on day ${championDay} of ${totalDays}${championDay > totalDays ? ` (${championDay - totalDays} over)` : ""} — wish: “${esc(byName(champion).wish)}”</div>`;
+  else if (lastDay < 1) banner = `<div class="banner">50 players generated. Press <b>Next day</b> to pair them up and start fighting.</div>`;
+  else if (waiting.length) {
+    const names = waiting.map(n => esc(n)).join(", ");
+    banner = `<div class="banner">Waiting for an opponent (paired at the start of day ${day}): ${names}</div>`;
+  }
+  $("banner").innerHTML = banner;
+  const active = [...battles].sort((x, y) => x.startDay - y.startDay || x.id - y.id);
+  let html = active.map(b => battleCard(b, false)).join("");
+  if (today.length) html += `<div class="divider">Ended on day ${lastDay}</div>` + today.map(b => battleCard(b, true)).join("");
+  $("battles").innerHTML = html || '<div class="empty">No battles yet.</div>';
+
+  // Players
+  const rows = players.map(p => ({ ...p, status: statusOf(p), vs: opponentOf(p.name), last: p.lastOpponent || "" }));
+  rows.sort((a, b) => {
+    let x = a[sortKey], y = b[sortKey];
+    if (sortKey === "status") { x = STATUS_RANK[x]; y = STATUS_RANK[y]; }
+    if (x < y) return -sortDir; if (x > y) return sortDir;
+    return b.wins - a.wins || a.name.localeCompare(b.name);
+  });
+  const label = p => p.status === "fighting" ? `vs ${esc(p.vs)}` : p.status === "alive" ? "Waiting" : "Eliminated";
+  $("players").innerHTML = rows.map(p => `<tr class="${p.status === "out" ? "out" : ""}">
+      <td>${esc(p.name)}${p.name === champion ? " 🏆" : ""}</td>
+      <td class="wish" title="${esc(p.wish)}">${esc(p.wish)}</td>
+      <td class="num w">${p.wins}</td><td class="num l">${p.losses}</td>
+      <td class="muted">${esc(p.last)}</td>
+      <td><span class="tag ${p.status}">${label(p)}</span></td></tr>`).join("");
+  $("playerCount").textContent = `${alive} alive · ${players.length - alive} out`;
+
+  $("btnTick").disabled = !!champion;
+  $("btnAuto").disabled = !!champion;
+  if (champion) stopAuto();
+}
+
+/* ---------- Controls ---------- */
+let autoTimer = null;
+function stopAuto() { clearInterval(autoTimer); autoTimer = null; $("btnAuto").textContent = "Auto ▸▸"; }
+$("btnTick").onclick = () => { tick(); render(); };
+$("btnAuto").onclick = () => {
+  if (autoTimer) return stopAuto();
+  autoTimer = setInterval(() => { tick(); render(); }, 350);
+  $("btnAuto").textContent = "Pause ❚❚";
+};
+$("btnReset").onclick = reset;
+$("inPacer").onchange = e => { pacerOn = e.target.checked; render(); };
+document.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+  const k = th.dataset.sort;
+  sortDir = (sortKey === k) ? -sortDir : (k === "wins" ? -1 : 1);
+  sortKey = k; render();
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === " " || e.key === "Enter") && e.target === document.body) { e.preventDefault(); $("btnTick").click(); }
+});
+
+reset();
+</script>
+</body>
+</html>

@@ -62,7 +62,11 @@ import upsertPlaylist from "../controller/playlists/upsert-playlist";
 import deletePlaylist from "../controller/playlists/delete-playlist";
 import parseURLs from "../controller/parseURLs";
 import upsertScheduleBulk from "../controller/upsert-schedule-bulk";
+import wixoss, { registerController, getStateController, adminTickController, adminStartController } from "../wixoss";
+
 export default function ioInit(io: Server) {
+  // Initialize WIXOSS with IO
+  wixoss().setIO(io);
   settingsInit();
   permissionsInit();
   modInit();
@@ -108,7 +112,11 @@ export default function ioInit(io: Server) {
     "delete-playlist": deletePlaylist,
     recheck: recheck,
     effect: effect,
-    'parse-urls':parseURLs
+    'parse-urls':parseURLs,
+    'wixoss-register': registerController,
+    'wixoss-get-state': getStateController,
+    'wixoss-admin-tick': adminTickController,
+    'wixoss-admin-start': adminStartController
   };
   io.on("connection", async (socket: socketInterface) => {
     socket.uuid = uuidv4();
@@ -157,5 +165,6 @@ export default function ioInit(io: Server) {
     settings().sendSettings(socket);
     settings().sendInfo(socket);
     settings().sendLeader(socket);
+    wixoss().sendStateTo(socket);
   });
 }

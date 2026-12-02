@@ -21,6 +21,8 @@
 	//@ts-ignore
 	import MdInfoOutline from 'svelte-icons/md/MdInfoOutline.svelte';
 	//@ts-ignore
+	import GiCardJoker from 'svelte-icons/gi/GiCardJoker.svelte';
+	//@ts-ignore
 	//import GiSnowflake2 from 'svelte-icons/gi/GiSnowflake2.svelte';
 	import InfoContainer from '$lib/information/infoContainer.svelte';
 	import PollModal from '$lib/polls/PollModal.svelte';
@@ -28,12 +30,14 @@
 	import ChatBar from '$lib/chat/ChatBar.svelte';
 	import SettingsModal from '$lib/settings/SettingsModal.svelte';
 	import Tooltip from '$lib/ui/tooltip.svelte';
+	import WixossContainer from '$lib/wixoss/WixossContainer.svelte';
 	let userSettingsModalOpen: boolean = false;
 	let playListModalOpen: boolean = false;
 	let moderationModalOpen: boolean = false;
 	let scheduleModalOpen: boolean = false;
 	let infoModalOpen: boolean = false;
 	let pollModalOpen: boolean = false;
+	let wixossModalOpen: boolean = false;
 
 	const toggleSettings = () => {
 		userSettingsModalOpen = !userSettingsModalOpen;
@@ -52,6 +56,9 @@
 	};
 	const togglePoll = () => {
 		pollModalOpen = !pollModalOpen;
+	};
+	const toggleWixoss = () => {
+		wixossModalOpen = !wixossModalOpen;
 	};
 
 	const dummy = () => {};
@@ -74,6 +81,12 @@
 	/>
 	{#if !effectsOff}
 		<Effects />
+	{/if}
+	<IconButton Icon={GiCardJoker} onClick={toggleWixoss} tooltip={'WIXOSS Tournament'} />
+		{#if wixossModalOpen}
+		<Modal closeModal={toggleWixoss} title="WIXOSS Battle Tournament" width="90vw" height="90vh">
+			<WixossContainer />
+		</Modal>
 	{/if}
 	*/
 </script>
@@ -100,6 +113,7 @@
 			<IconButton Icon={MdDateRange} onClick={toggleSchedule} tooltip={'Schedule'} />
 			<IconButton Icon={MdInfoOutline} onClick={toggleInfo} tooltip={'Info'} />
 			<IconButton Icon={MdPoll} onClick={togglePoll} tooltip={'Polls/Pinned Messages'} />
+
 			<IconButton
 				Icon={MdSentimentVeryDissatisfied}
 				onClick={toggleModeration}

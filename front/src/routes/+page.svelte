@@ -13,6 +13,7 @@
 	import { tempSettings } from '$lib/stores/tempSettings';
 	import { settings } from '$lib/stores/settings';
 	import { page } from '$app/stores';
+	import WixossPrompt from '$lib/wixoss/WixossPrompt.svelte';
 	let tabName = $settings.tabName;
 
 	onMount(() => {
