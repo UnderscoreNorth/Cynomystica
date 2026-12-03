@@ -2,6 +2,7 @@ import sql from "better-sqlite3";
 import moment from "moment";
 import { Server } from "socket.io";
 import { socketInterface } from "./server/socket";
+import chat from "./server/chat";
 
 // ===== DATABASE SETUP =====
 const db = new sql("wixoss.db");
@@ -11,8 +12,8 @@ db.pragma("journal_mode = WAL");
 const MAX_LOSSES = 3;
 const START_LIVES = 7;
 const REGISTRATION_DEADLINE = new Date('2026-12-02 23:59:59 EST'); // Dec 2nd 11:59PM EST
-const GAME_START = new Date('2026-12-03 21:00:00 EST'); // Dec 3rd 9PM EST
-const TICK_TIME = '21:00'; // 9PM EST daily
+const GAME_START = new Date('2026-12-03 20:03:00 EST'); // Dec 3rd 9PM EST
+const TICK_TIME = '08:03'; // 9PM EST daily
 
 // ===== TYPES =====
 export type Player = {
@@ -288,15 +289,16 @@ export class WixossGame {
 
     this.state.gameStarted = true;
     this.state.registrationOpen = false;
-    this.state.currentDay = 1;
+    this.state.currentDay = 0;
     this.state.currentRound = 1;
 
     // Shuffle and set all players as waiting
     this.waiting = this.shuffle(this.players.map(p => p.username));
-
+    this.tick();
     this.saveState();
     this.broadcastState();
-    this.sendSystemMessage(`🎴 WIXOSS Battle Tournament has begun! ${this.players.length} players enter, only one will have their wish granted!`);
+    
+    this.sendSystemMessage(`BATTORU! ${this.players.length} players enter, only one will have their wish granted! (Check Card Icon In Header)`);
 
     return { success: true, message: 'Game started!' };
   }
@@ -533,7 +535,7 @@ export class WixossGame {
       time: moment.utc()
     };
 
-    this.io.emit("message", systemMessage);
+      chat().message(systemMessage, {accessLevel:5});
   }
 
   broadcastState() {
@@ -542,7 +544,7 @@ export class WixossGame {
   }
 
   sendStateTo(socket: socketInterface | Server) {
-    console.log(this.getGameData());
+    //console.log(this.getGameData());
     socket.emit("wixoss-state", this.getGameData());
   }
 

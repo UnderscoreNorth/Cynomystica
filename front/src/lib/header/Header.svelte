@@ -82,12 +82,6 @@
 	{#if !effectsOff}
 		<Effects />
 	{/if}
-	<IconButton Icon={GiCardJoker} onClick={toggleWixoss} tooltip={'WIXOSS Tournament'} />
-		{#if wixossModalOpen}
-		<Modal closeModal={toggleWixoss} title="WIXOSS Battle Tournament" width="90vw" height="90vh">
-			<WixossContainer />
-		</Modal>
-	{/if}
 	*/
 </script>
 
@@ -113,7 +107,7 @@
 			<IconButton Icon={MdDateRange} onClick={toggleSchedule} tooltip={'Schedule'} />
 			<IconButton Icon={MdInfoOutline} onClick={toggleInfo} tooltip={'Info'} />
 			<IconButton Icon={MdPoll} onClick={togglePoll} tooltip={'Polls/Pinned Messages'} />
-
+			<IconButton Icon={GiCardJoker} onClick={toggleWixoss} tooltip={'WIXOSS Tournament'} />
 			<IconButton
 				Icon={MdSentimentVeryDissatisfied}
 				onClick={toggleModeration}
@@ -151,6 +145,11 @@
 	{#if pollModalOpen}
 		<Modal closeModal={togglePoll} title="Polls/Pinned Messages">
 			<PollModal />
+		</Modal>
+	{/if}
+	{#if wixossModalOpen}
+		<Modal closeModal={toggleWixoss} title="WIXOSS Battle Tournament" width="90vw" height="90vh">
+			<WixossContainer />
 		</Modal>
 	{/if}
 </header>

@@ -34,7 +34,7 @@ export class Chat {
     this.recentMsgs = [];
     this.unloggedMsgs = [] as Array<Message>;
   }
- message(message: Message, socket: socketInterface) {
+ message(message: Message, socket: {accessLevel:number}) {
     if (message.message == "/reload" && socket.accessLevel >= 4) {
       IO().emit("alert", { type: "Reload" });
     } else if (
