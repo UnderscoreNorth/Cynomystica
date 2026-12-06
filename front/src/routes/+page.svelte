@@ -14,6 +14,8 @@
 	import { settings } from '$lib/stores/settings';
 	import { page } from '$app/stores';
 	import WixossPrompt from '$lib/wixoss/WixossPrompt.svelte';
+	import { playVod } from '$lib/stores/video';
+	import Playback from '$lib/video/Playback.svelte';
 	let tabName = $settings.tabName;
 
 	onMount(() => {
@@ -69,6 +71,9 @@
 	<c id="cHeader"><Header /></c>
 	{#if $tempSettings.snow > 0}
 		<Snow />
+	{/if}
+	{#if $playVod !== null}
+		<Playback />
 	{/if}
 	<main>
 		{#if $userSettings.display.video}<c

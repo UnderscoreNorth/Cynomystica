@@ -304,6 +304,7 @@ export class WixossGame {
   }
 
   tick() {
+    return;
     if (!this.state.gameStarted || this.state.champion) {
       return;
     }

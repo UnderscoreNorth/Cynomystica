@@ -5,6 +5,9 @@
 	import { io } from '$lib/realtime';
 	import { tempSettings } from '$lib/stores/tempSettings';
 	import { userSettings } from '$lib/stores/userSettings';
+	import MdOndemandVideo from 'svelte-icons/md/MdOndemandVideo.svelte';
+	import { playVod } from '$lib/stores/video';
+	import IconButton from '$lib/ui/iconButton.svelte';
 	export let changeSelectedID: Function;
 	export let bulkEdit: boolean;
 	export let addRemoveID: Function;
@@ -163,7 +166,19 @@
 					.local()
 					.format('HH:mm')}`}
 			>
-				{item.title}
+				<div class="itemTitle">
+					{item.title}
+					{#if moment.utc(item.finishTimeUTC).isBefore(moment())}
+						<IconButton
+							Icon={MdOndemandVideo}
+							propogate={false}
+							onClick={() => {
+								$playVod = item;
+							}}
+							tooltip={'Playback with chat'}
+						/>
+					{/if}
+				</div>
 			</div>
 		{/each}
 		{#each week as day, i}
@@ -225,6 +240,13 @@
 	}
 	#scheduleList {
 		border-collapse: collapse;
+	}
+	.itemTitle {
+		display: flex;
+		justify-content: center;
+		align-content: center;
+		align-items: center;
+		text-align: center;
 	}
 	#scheduleGrid {
 		display: grid;
