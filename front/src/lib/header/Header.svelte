@@ -23,6 +23,9 @@
 	//@ts-ignore
 	import GiCardJoker from 'svelte-icons/gi/GiCardJoker.svelte';
 	//@ts-ignore
+	import MdFullscreenExit from 'svelte-icons/md/MdFullscreenExit.svelte';
+	//@ts-ignore
+	import MdFullscreen from 'svelte-icons/md/MdFullscreen.svelte';
 	//import GiSnowflake2 from 'svelte-icons/gi/GiSnowflake2.svelte';
 	import InfoContainer from '$lib/information/infoContainer.svelte';
 	import PollModal from '$lib/polls/PollModal.svelte';
@@ -83,6 +86,13 @@
 		<Effects />
 	{/if}
 	*/
+	const toggleFullScreen = () => {
+		if (document.fullscreenElement) {
+			document.exitFullscreen();
+		} else {
+			document.documentElement.requestFullscreen();
+		}
+	};
 </script>
 
 <header>
@@ -113,6 +123,7 @@
 				onClick={toggleModeration}
 				tooltip={'User Management'}
 			/>
+			<IconButton Icon={MdFullscreen} onClick={toggleFullScreen} tooltip={'Toggle Fullscreen'} />
 			<div id="loginLi"><Login /></div>
 		</nav>
 	{/if}
