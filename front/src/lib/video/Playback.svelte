@@ -13,9 +13,6 @@
 
 					workerUrl: '/subtitles-octopus-worker.js',
 					legacyWorkerUrl: '/subtitles-octopus-worker-legacy.js',
-
-					fonts: ['/fonts/Arial.ttf'],
-
 					onReady: () => {
 						console.log('ASS subtitles loaded!');
 					},
@@ -52,7 +49,7 @@
 <style>
 	#playbackContainer {
 		position: relative;
-		height: 100%;
+		height: calc(100% - 2rem);
 		z-index: 3;
 		background: black;
 	}
