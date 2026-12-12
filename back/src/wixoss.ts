@@ -22,6 +22,14 @@ export type Player = {
   wins: number;
   losses: number;
   lastOpponent: string | null;
+  reversed_wish: string;
+};
+
+export type ReversalPrompt = {
+  loser: string;
+  winner: string;
+  wish: string;
+  asAdmin: boolean; // true when assigned to an admin because the winner is offline
 };
 
 export type BattlePlayer = {
@@ -56,6 +64,7 @@ const TABLE_PLAYERS = `CREATE TABLE IF NOT EXISTS 'wixoss_players' (
   'wins' INT DEFAULT 0,
   'losses' INT DEFAULT 0,
   'lastOpponent' VARCHAR(20),
+  'reversed_wish' TEXT NOT NULL DEFAULT '',
   'dateJoined' DATETIME DEFAULT CURRENT_TIMESTAMP,
   'dateUpdated' DATETIME DEFAULT CURRENT_TIMESTAMP
 );`;
@@ -96,6 +105,10 @@ export class WixossGame {
   };
   private io: Server | null = null;
   private battleSeq = 0;
+  // loser username -> username currently holding the reversal prompt (null = nobody online)
+  private reversalAssignees = new Map<string, string | null>();
+  private assigningReversals = false;
+  private lastReversalCheck = 0;
 
   constructor() {
     this.initDatabase();
@@ -107,6 +120,12 @@ export class WixossGame {
     db.prepare(TABLE_PLAYERS).run();
     db.prepare(TABLE_BATTLES).run();
     db.prepare(TABLE_STATE).run();
+
+    // Migration: add reversed_wish to existing wixoss_players tables
+    const playerCols = db.prepare(`PRAGMA table_info(wixoss_players)`).all() as { name: string }[];
+    if (!playerCols.some(c => c.name === 'reversed_wish')) {
+      db.prepare(`ALTER TABLE wixoss_players ADD COLUMN reversed_wish TEXT NOT NULL DEFAULT ''`).run();
+    }
 
     // Initialize state if empty
     const stateCount = db.prepare(`SELECT COUNT(*) as count FROM wixoss_state`).get() as { count: number };
@@ -212,7 +231,8 @@ export class WixossGame {
         wish,
         wins: 0,
         losses: 0,
-        lastOpponent: null
+        lastOpponent: null,
+        reversed_wish: ''
       });
 
       return { success: true, message: 'Successfully registered for WIXOSS!' };
@@ -304,7 +324,6 @@ export class WixossGame {
   }
 
   tick() {
-    return;
     if (!this.state.gameStarted || this.state.champion) {
       return;
     }
@@ -315,9 +334,9 @@ export class WixossGame {
     // 2. Fight: process all active battles
     const eliminated = this.processBattles();
 
-    // 3. Send system messages for eliminations
-    for (const player of eliminated) {
-      this.sendSystemMessage(`💔 ${player.username} has been eliminated from the WIXOSS tournament! Their wish: "${player.wish}"`);
+    // 3. Eliminated players' wishes get reversed by whoever beat them (announced once submitted)
+    if (eliminated.length > 0) {
+      this.assignReversals();
     }
 
     // 4. Check for champion
@@ -525,6 +544,130 @@ export class WixossGame {
     return result;
   }
 
+  // ===== WISH REVERSALS =====
+  private getPendingReversals(): Player[] {
+    return this.players.filter(p => p.losses >= MAX_LOSSES && !p.reversed_wish);
+  }
+
+  private async getOnlineSockets(): Promise<socketInterface[]> {
+    if (!this.io) return [];
+    return (await this.io.fetchSockets()) as unknown as socketInterface[];
+  }
+
+  private buildPrompt(loser: Player, assignee: string): ReversalPrompt {
+    const winner = loser.lastOpponent || '';
+    return {
+      loser: loser.username,
+      winner,
+      wish: loser.wish,
+      asAdmin: assignee !== winner,
+    };
+  }
+
+  getPromptsFor(username: string): ReversalPrompt[] {
+    if (!username) return [];
+    return this.getPendingReversals()
+      .filter(p => this.reversalAssignees.get(p.username) === username)
+      .map(p => this.buildPrompt(p, username));
+  }
+
+  private async sendPromptsToUser(username: string, sockets?: socketInterface[]) {
+    const all = sockets ?? (await this.getOnlineSockets());
+    const prompts = this.getPromptsFor(username);
+    for (const s of all) {
+      if (s.username === username && s.accessLevel >= 1) {
+        s.emit('wixoss-reverse-prompts', prompts);
+      }
+    }
+  }
+
+  /**
+   * Make sure every pending reversal is held by someone online:
+   * keep the current holder if online, else the winner, else a random admin (level 5+).
+   */
+  async assignReversals() {
+    if (this.assigningReversals || !this.io) return;
+    const pending = this.getPendingReversals();
+    if (pending.length === 0 && this.reversalAssignees.size === 0) return;
+
+    this.assigningReversals = true;
+    try {
+      const sockets = await this.getOnlineSockets();
+      const online = new Set(sockets.filter(s => s.username && s.accessLevel >= 1).map(s => s.username));
+      const admins = Array.from(new Set(sockets.filter(s => s.username && s.accessLevel >= 5).map(s => s.username)));
+      const changed = new Set<string>();
+
+      // Drop entries that are no longer pending
+      const pendingNames = new Set(pending.map(p => p.username));
+      for (const [loser, holder] of Array.from(this.reversalAssignees.entries())) {
+        if (!pendingNames.has(loser)) {
+          this.reversalAssignees.delete(loser);
+          if (holder) changed.add(holder);
+        }
+      }
+
+      for (const loser of pending) {
+        const current = this.reversalAssignees.get(loser.username) ?? null;
+        if (current && online.has(current)) continue;
+
+        let next: string | null = null;
+        if (loser.lastOpponent && online.has(loser.lastOpponent)) {
+          next = loser.lastOpponent;
+        } else if (admins.length > 0) {
+          next = admins[Math.floor(Math.random() * admins.length)];
+        }
+
+        if (next !== current) {
+          this.reversalAssignees.set(loser.username, next);
+          if (current) changed.add(current);
+          if (next) changed.add(next);
+        }
+      }
+
+      for (const username of Array.from(changed)) {
+        if (online.has(username)) await this.sendPromptsToUser(username, sockets);
+      }
+    } catch (err) {
+      console.log('wixoss assignReversals', err);
+    } finally {
+      this.assigningReversals = false;
+    }
+  }
+
+  submitReversal(socket: socketInterface, loserName: string, reversedWish: string): { success: boolean; message: string } {
+    const loser = this.players.find(p => p.username === loserName);
+    if (!loser || loser.losses < MAX_LOSSES || loser.reversed_wish) {
+      return { success: false, message: 'That wish has already been reversed.' };
+    }
+
+    const holder = this.reversalAssignees.get(loserName);
+    if (holder !== socket.username && socket.accessLevel < 5) {
+      return { success: false, message: 'This wish is not yours to reverse.' };
+    }
+
+    const text = (reversedWish || '').trim();
+    if (text.length < 1 || text.length > 500) {
+      return { success: false, message: 'Reversal must be between 1 and 500 characters.' };
+    }
+
+    loser.reversed_wish = text;
+    db.prepare(`
+      UPDATE wixoss_players SET reversed_wish = ?, dateUpdated = CURRENT_TIMESTAMP WHERE username = ?
+    `).run(text, loserName);
+    this.reversalAssignees.delete(loserName);
+
+    this.sendSystemMessage(
+      `💔 ${loser.username} has been eliminated from the WIXOSS tournament by ${loser.lastOpponent}! ` +
+      `Their wish: "${loser.wish}" ... has been reversed: "${text}"`
+    );
+    this.broadcastState();
+
+    if (holder) this.sendPromptsToUser(holder);
+    if (socket.username && socket.username !== holder) this.sendPromptsToUser(socket.username);
+
+    return { success: true, message: 'Wish reversed.' };
+  }
+
   // ===== BROADCASTING =====
   private sendSystemMessage(message: string) {
     if (!this.io) return;
@@ -552,6 +695,12 @@ export class WixossGame {
   // ===== SCHEDULER INTEGRATION =====
   checkSchedule() {
     const now = moment();
+
+    // Keep reversal prompts held by someone online (handles logins/disconnects)
+    if (Date.now() - this.lastReversalCheck >= 5000) {
+      this.lastReversalCheck = Date.now();
+      this.assignReversals();
+    }
 
     // Check registration deadline
     if (this.state.registrationOpen && now.isAfter(REGISTRATION_DEADLINE)) {
@@ -618,8 +767,26 @@ export function getStateController(socket: socketInterface) {
   wixossGame.sendStateTo(socket);
 }
 
+export function getPromptsController(socket: socketInterface) {
+  socket.emit("wixoss-reverse-prompts", wixossGame.getPromptsFor(socket.username));
+}
+
+export function reverseWishController(socket: socketInterface, obj: { loser: string; reversedWish: string }) {
+  if (!socket.username || socket.accessLevel < 1) return;
+
+  const result = wixossGame.submitReversal(socket, obj?.loser, obj?.reversedWish);
+  if (!result.success) {
+    socket.emit("alert", {
+      type: "wixoss-reverse",
+      message: result.message,
+    });
+    // Resync in case the prompt is stale
+    socket.emit("wixoss-reverse-prompts", wixossGame.getPromptsFor(socket.username));
+  }
+}
+
 export function adminTickController(socket: socketInterface) {
-  if (socket.accessLevel < 4) {
+  if (socket.accessLevel < 5) {
     socket.emit("alert", {
       type: "wixoss-admin",
       message: "Admin access required.",
@@ -628,10 +795,6 @@ export function adminTickController(socket: socketInterface) {
   }
 
   wixossGame.tick();
-  socket.emit("alert", {
-    type: "wixoss-admin",
-    message: "Manual tick executed.",
-  });
 }
 
 export function adminStartController(socket: socketInterface) {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { io } from '$lib/realtime';
+	import { user } from '$lib/stores/user';
 	import type { GameState, Player, Battle } from './types';
 
 	let gameData: {
@@ -24,6 +25,7 @@
 	$: activeBattles = gameData?.activeBattles || [];
 	$: waiting = gameData?.waiting || [];
 	$: stats = gameData?.stats;
+	$: fallen = players.filter((p) => p.losses >= 3);
 
 	onMount(() => {
 		io.emit('wixoss-get-state');
@@ -96,6 +98,13 @@
 				<span>Waiting <b>{stats?.waitingPlayers || 0}</b></span>
 				<span>Players alive <b>{stats?.alivePlayers || 0}</b></span>
 			</div>
+			{#if $user.accessLevel >= 5}
+				<div class="admin">
+					<button on:click={adminTick} disabled={!state?.gameStarted || !!state?.champion}>
+						Trigger tick
+					</button>
+				</div>
+			{/if}
 		</header>
 
 		<main class="wixoss-main">
@@ -198,6 +207,37 @@
 					<div class="empty">No players registered yet.</div>
 				{/if}
 			</section>
+
+			{#if fallen.length > 0}
+				<section class="reversed-section">
+					<h2>
+						<span>Reversed wishes</span>
+						<span>{fallen.length} fallen</span>
+					</h2>
+					<div class="reversed">
+						{#each fallen as p (p.username)}
+							<div class="rev">
+								<div class="rev-name">
+									<b>{p.username}</b>
+									{#if p.lastOpponent}<span class="muted">defeated by {p.lastOpponent}</span>{/if}
+								</div>
+								<div class="rev-wish">
+									<span class="label">Wished</span>
+									<span>"{p.wish}"</span>
+								</div>
+								<div class="rev-wish reversed-text">
+									<span class="label">Reversed</span>
+									{#if p.reversed_wish}
+										<span>"{p.reversed_wish}"</span>
+									{:else}
+										<span class="muted">Awaiting judgement...</span>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+				</section>
+			{/if}
 		</main>
 	</div>
 {/if}
@@ -240,6 +280,10 @@
 	.stats b {
 		color: var(--color-fg-1, #1c1b19);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.admin {
+		margin-top: 0.75rem;
 	}
 
 	.wixoss-main {
@@ -395,6 +439,54 @@
 	.tag.out {
 		background: color-mix(in srgb, var(--color-loss, #c2402e) 14%, transparent);
 		color: var(--color-loss, #c2402e);
+	}
+
+	.reversed-section {
+		grid-column: 1 / -1;
+	}
+
+	.reversed {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 0.75rem;
+	}
+
+	.rev {
+		border: 1px solid var(--color-line, #e4e1da);
+		border-radius: 10px;
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		word-break: break-word;
+	}
+
+	.rev-name {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.rev-wish {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.rev-wish .label {
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--color-fg-muted, #6f6b64);
+	}
+
+	.reversed-text > span:not(.label):not(.muted) {
+		color: var(--color-loss, #c2402e);
+	}
+
+	.muted {
+		color: var(--color-fg-muted, #6f6b64);
+		font-size: 0.85rem;
 	}
 
 	td.muted {

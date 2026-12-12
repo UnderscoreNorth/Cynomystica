@@ -4,6 +4,14 @@ export type Player = {
 	wins: number;
 	losses: number;
 	lastOpponent: string | null;
+	reversed_wish: string;
+};
+
+export type ReversalPrompt = {
+	loser: string;
+	winner: string;
+	wish: string;
+	asAdmin: boolean;
 };
 
 export type BattlePlayer = {

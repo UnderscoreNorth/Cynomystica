@@ -62,7 +62,7 @@ import upsertPlaylist from "../controller/playlists/upsert-playlist";
 import deletePlaylist from "../controller/playlists/delete-playlist";
 import parseURLs from "../controller/parseURLs";
 import upsertScheduleBulk from "../controller/upsert-schedule-bulk";
-import wixoss, { registerController, getStateController, adminTickController, adminStartController } from "../wixoss";
+import wixoss, { registerController, getStateController, adminTickController, adminStartController, getPromptsController, reverseWishController } from "../wixoss";
 
 export default function ioInit(io: Server) {
   // Initialize WIXOSS with IO
@@ -116,7 +116,9 @@ export default function ioInit(io: Server) {
     'wixoss-register': registerController,
     'wixoss-get-state': getStateController,
     'wixoss-admin-tick': adminTickController,
-    'wixoss-admin-start': adminStartController
+    'wixoss-admin-start': adminStartController,
+    'wixoss-get-prompts': getPromptsController,
+    'wixoss-reverse-wish': reverseWishController
   };
   io.on("connection", async (socket: socketInterface) => {
     socket.uuid = uuidv4();

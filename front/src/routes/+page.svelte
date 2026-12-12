@@ -14,6 +14,7 @@
 	import { settings } from '$lib/stores/settings';
 	import { page } from '$app/stores';
 	import WixossPrompt from '$lib/wixoss/WixossPrompt.svelte';
+	import WixossReversePrompt from '$lib/wixoss/WixossReversePrompt.svelte';
 	import { playVod } from '$lib/stores/video';
 	import Playback from '$lib/video/Playback.svelte';
 	let tabName = $settings.tabName;
@@ -75,6 +76,7 @@
 	{#if $playVod !== null}
 		<Playback />
 	{/if}
+	<WixossReversePrompt />
 	<main>
 		{#if $userSettings.display.video}<c
 				id="cVideo"
