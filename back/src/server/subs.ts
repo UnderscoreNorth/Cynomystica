@@ -92,7 +92,7 @@ export default function () {
 
 function formatTime(seconds: number) {
   let milliseconds = Math.round((seconds - Math.floor(seconds)) * 100);
-  return `${Math.floor(seconds / 3600)}:${Math.floor(seconds / 60)
+  return `${Math.floor(seconds / 3600)}:${(Math.floor(seconds / 60)%60)
     .toString()
     .padStart(2, "0")}:${(Math.floor(seconds) % 60)
     .toString()
