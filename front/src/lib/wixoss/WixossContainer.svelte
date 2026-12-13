@@ -52,18 +52,9 @@
 
 	function sortPlayers() {
 		return [...players].sort((a, b) => {
-			let x: any = a[sortKey];
-			let y: any = b[sortKey];
-
-			if (sortKey === 'status') {
-				const statusRank = { fighting: 0, alive: 1, out: 2 };
-				x = statusRank[getPlayerStatus(a)];
-				y = statusRank[getPlayerStatus(b)];
-			}
-
-			if (x < y) return -sortDir;
-			if (x > y) return sortDir;
-			return b.wins - a.wins || a.username.localeCompare(b.username);
+			if (a.losses !== b.losses) return a.losses - b.losses;
+			if (a.wins !== b.wins) return b.wins - a.wins;
+			return a.username > b.username ? 1 : -1;
 		});
 	}
 
@@ -172,11 +163,11 @@
 					<table>
 						<thead>
 							<tr>
-								<th on:click={() => handleSort('name')}>Name</th>
-								<th class="num" on:click={() => handleSort('wins')}>W</th>
-								<th class="num" on:click={() => handleSort('losses')}>L</th>
-								<th on:click={() => handleSort('lastOpponent')}>Last opponent</th>
-								<th on:click={() => handleSort('status')}>Status</th>
+								<th>Name</th>
+								<th>W</th>
+								<th>L</th>
+								<th>Last opponent</th>
+								<th>Status</th>
 							</tr>
 						</thead>
 						<tbody>

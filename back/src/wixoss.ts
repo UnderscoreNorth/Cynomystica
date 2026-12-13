@@ -13,7 +13,7 @@ const MAX_LOSSES = 3;
 const START_LIVES = 7;
 const REGISTRATION_DEADLINE = new Date('2026-12-02 23:59:59 EST'); // Dec 2nd 11:59PM EST
 const GAME_START = new Date('2026-12-03 20:03:00 EST'); // Dec 3rd 9PM EST
-const TICK_TIME = '08:03'; // 9PM EST daily
+const TICK_TIME = '20:03'; // 9PM EST daily
 
 // ===== TYPES =====
 export type Player = {
@@ -408,7 +408,7 @@ export class WixossGame {
       ],
       dateCreated: new Date()
     };
-
+    //this.sendSystemMessage(`${player1} and ${player2} have started a batoru!`); Might be too much spam
     this.battles.push(battle);
     this.battleSeq++;
   }
@@ -476,7 +476,7 @@ export class WixossGame {
         winnerPlayer.wins++;
         loserPlayer.lastOpponent = winner.name;
         winnerPlayer.lastOpponent = loser.name;
-
+        this.sendSystemMessage(`${winner.name} has beaten ${loser.name}!`);
         // Update DB
         db.prepare(`
           UPDATE wixoss_players
